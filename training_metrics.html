@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ML Training Metrics Dashboard</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+            color: #333;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+            color: white;
+        }
+
+        .header h1 {
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+
+        .header p {
+            font-size: 1.1rem;
+            opacity: 0.9;
+        }
+
+        .metrics-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(500px, 1fr));
+            gap: 25px;
+        }
+
+        .metric-card {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border-radius: 15px;
+            padding: 25px;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .card-header {
+            display: flex;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+
+        .card-header .icon {
+            font-size: 1.5rem;
+            margin-right: 10px;
+        }
+
+        .card-header h3 {
+            font-size: 1.3rem;
+            color: #333;
+        }
+
+        .chart-container {
+            height: 300px;
+            position: relative;
+        }
+
+        .status-bar {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border-radius: 15px;
+            padding: 20px;
+            margin-bottom: 25px;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .status-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+            text-align: center;
+        }
+
+        .status-item {
+            padding: 15px;
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+            border-radius: 10px;
+            color: white;
+        }
+
+        .status-item h4 {
+            margin-bottom: 5px;
+            font-size: 0.9rem;
+            opacity: 0.9;
+        }
+
+        .status-item .value {
+            font-size: 1.4rem;
+            font-weight: bold;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 40px;
+            color: white;
+        }
+
+        .loading-spinner {
+            width: 50px;
+            height: 50px;
+            border: 3px solid rgba(255, 255, 255, 0.3);
+            border-radius: 50%;
+            border-top-color: white;
+            animation: spin 1s ease-in-out infinite;
+            margin: 0 auto 20px;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .error {
+            background: #ff4757;
+            color: white;
+            padding: 15px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+        }
+
+        .refresh-btn {
+            position: fixed;
+            bottom: 30px;
+            right: 30px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 50px;
+            padding: 15px 25px;
+            font-size: 1rem;
+            cursor: pointer;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+            transition: transform 0.2s;
+        }
+
+        .refresh-btn:hover {
+            transform: translateY(-2px);
+        }
+
+        @media (max-width: 768px) {
+            .metrics-grid {
+                grid-template-columns: 1fr;
+            }
+            
+            .status-grid {
+                grid-template-columns: 1fr 1fr;
+            }
+            
+            .header h1 {
+                font-size: 2rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🤖 ML Training Metrics Dashboard</h1>
+            <p>Real-time visualization of model training progress and performance</p>
+        </div>
+
+        <div id="loading" class="loading">
+            <div class="loading-spinner"></div>
+            <p>Loading training metrics...</p>
+        </div>
+
+        <div id="error" class="error" style="display: none;"></div>
+
+        <div id="content" style="display: none;">
+            <div class="status-bar">
+                <div class="status-grid">
+                    <div class="status-item">
+                        <h4>Training Status</h4>
+                        <div class="value" id="training-status">-</div>
+                    </div>
+                    <div class="status-item">
+                        <h4>Training Start</h4>
+                        <div class="value" id="training-start">-</div>
+                    </div>
+                    <div class="status-item">
+                        <h4>Training End</h4>
+                        <div class="value" id="training-end">-</div>
+                    </div>
+                    <div class="status-item">
+                        <h4>Duration</h4>
+                        <div class="value" id="training-duration">-</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="metrics-grid">
+                <div class="metric-card">
+                    <div class="card-header">
+                        <span class="icon">📈</span>
+                        <h3>Forecast Model Loss Curve</h3>
+                    </div>
+                    <div class="chart-container">
+                        <canvas id="lossChart"></canvas>
+                    </div>
+                </div>
+
+                <div class="metric-card">
+                    <div class="card-header">
+                        <span class="icon">🎯</span>
+                        <h3>Clustering Analysis</h3>
+                    </div>
+                    <div class="chart-container">
+                        <canvas id="clusterChart"></canvas>
+                    </div>
+                </div>
+
+                <div class="metric-card">
+                    <div class="card-header">
+                        <span class="icon">⚠️</span>
+                        <h3>Anomaly Detection</h3>
+                    </div>
+                    <div class="chart-container">
+                        <canvas id="anomalyChart"></canvas>
+                    </div>
+                </div>
+
+                <div class="metric-card">
+                    <div class="card-header">
+                        <span class="icon">📊</span>
+                        <h3>Clustering Inertia</h3>
+                    </div>
+                    <div class="chart-container">
+                        <canvas id="inertiaChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <button class="refresh-btn" onclick="loadMetrics()">
+        🔄 Refresh
+    </button>
+
+    <script>
+        let charts = {};
+
+        async function loadMetrics() {
+            const loadingEl = document.getElementById('loading');
+            const errorEl = document.getElementById('error');
+            const contentEl = document.getElementById('content');
+
+            loadingEl.style.display = 'block';
+            errorEl.style.display = 'none';
+            contentEl.style.display = 'none';
+
+            try {
+                const response = await fetch('http://localhost:8001/api/ml/training-metrics');
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+                
+                const data = await response.json();
+                
+                updateStatusBar(data);
+                createCharts(data);
+                
+                loadingEl.style.display = 'none';
+                contentEl.style.display = 'block';
+                
+            } catch (error) {
+                console.error('Error loading metrics:', error);
+                loadingEl.style.display = 'none';
+                errorEl.style.display = 'block';
+                errorEl.textContent = `Error loading training metrics: ${error.message}. Make sure the ML service is running on port 8001.`;
+            }
+        }
+
+        function updateStatusBar(data) {
+            const formatDateTime = (isoString) => {
+                if (!isoString) return '-';
+                return new Date(isoString).toLocaleString();
+            };
+
+            const calculateDuration = (start, end) => {
+                if (!start || !end) return '-';
+                const duration = new Date(end) - new Date(start);
+                return `${(duration / 1000).toFixed(1)}s`;
+            };
+
+            document.getElementById('training-status').textContent = 
+                data.training_start ? (data.training_end ? '✅ Completed' : '🔄 Training...') : '⏳ Not Started';
+            
+            document.getElementById('training-start').textContent = formatDateTime(data.training_start);
+            document.getElementById('training-end').textContent = formatDateTime(data.training_end);
+            document.getElementById('training-duration').textContent = 
+                calculateDuration(data.training_start, data.training_end);
+        }
+
+        function createCharts(data) {
+            // Loss Curve Chart
+            if (data.forecast.epochs && data.forecast.epochs.length > 0) {
+                createLossChart(data.forecast);
+            }
+
+            // Clustering Charts
+            if (data.clustering.inertias && data.clustering.inertias.length > 0) {
+                createClusteringCharts(data.clustering);
+            }
+
+            // Anomaly Detection Chart
+            if (data.anomaly.contamination_rates && data.anomaly.contamination_rates.length > 0) {
+                createAnomalyChart(data.anomaly);
+            }
+        }
+
+        function createLossChart(forecastData) {
+            const ctx = document.getElementById('lossChart').getContext('2d');
+            
+            if (charts.lossChart) {
+                charts.lossChart.destroy();
+            }
+
+            charts.lossChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: forecastData.epochs,
+                    datasets: [{
+                        label: 'Training Loss (MSE)',
+                        data: forecastData.train_loss,
+                        borderColor: '#667eea',
+                        backgroundColor: 'rgba(102, 126, 234, 0.1)',
+                        tension: 0.4,
+                        fill: true
+                    }, {
+                        label: 'Validation Loss (MSE)',
+                        data: forecastData.val_loss,
+                        borderColor: '#f093fb',
+                        backgroundColor: 'rgba(240, 147, 251, 0.1)',
+                        tension: 0.4,
+                        fill: true
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        title: {
+                            display: true,
+                            text: 'Training vs Validation Loss'
+                        },
+                        legend: {
+                            position: 'top'
+                        }
+                    },
+                    scales: {
+                        x: {
+                            title: {
+                                display: true,
+                                text: 'Number of Trees'
+                            }
+                        },
+                        y: {
+                            title: {
+                                display: true,
+                                text: 'Mean Squared Error'
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        function createClusteringCharts(clusterData) {
+            // Silhouette Score Chart
+            const ctx1 = document.getElementById('clusterChart').getContext('2d');
+            
+            if (charts.clusterChart) {
+                charts.clusterChart.destroy();
+            }
+
+            charts.clusterChart = new Chart(ctx1, {
+                type: 'bar',
+                data: {
+                    labels: clusterData.k_values || [],
+                    datasets: [{
+                        label: 'Silhouette Score',
+                        data: clusterData.silhouette_scores || [],
+                        backgroundColor: 'rgba(102, 126, 234, 0.7)',
+                        borderColor: '#667eea',
+                        borderWidth: 2
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        title: {
+                            display: true,
+                            text: 'Clustering Quality by K Value'
+                        }
+                    },
+                    scales: {
+                        x: {
+                            title: {
+                                display: true,
+                                text: 'Number of Clusters (K)'
+                            }
+                        },
+                        y: {
+                            title: {
+                                display: true,
+                                text: 'Silhouette Score (Higher is Better)'
+                            }
+                        }
+                    }
+                }
+            });
+
+            // Inertia Chart
+            const ctx2 = document.getElementById('inertiaChart').getContext('2d');
+            
+            if (charts.inertiaChart) {
+                charts.inertiaChart.destroy();
+            }
+
+            charts.inertiaChart = new Chart(ctx2, {
+                type: 'line',
+                data: {
+                    labels: clusterData.k_values || [],
+                    datasets: [{
+                        label: 'Inertia (Lower is Better)',
+                        data: clusterData.inertias || [],
+                        borderColor: '#f5576c',
+                        backgroundColor: 'rgba(245, 87, 108, 0.1)',
+                        tension: 0.4,
+                        fill: true,
+                        pointBackgroundColor: '#f5576c',
+                        pointBorderColor: '#fff',
+                        pointBorderWidth: 2,
+                        pointRadius: 6
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        title: {
+                            display: true,
+                            text: 'Elbow Method for Optimal K'
+                        }
+                    },
+                    scales: {
+                        x: {
+                            title: {
+                                display: true,
+                                text: 'Number of Clusters (K)'
+                            }
+                        },
+                        y: {
+                            title: {
+                                display: true,
+                                text: 'Inertia'
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        function createAnomalyChart(anomalyData) {
+            const ctx = document.getElementById('anomalyChart').getContext('2d');
+            
+            if (charts.anomalyChart) {
+                charts.anomalyChart.destroy();
+            }
+
+            charts.anomalyChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: anomalyData.contamination_rates.map(rate => `${(rate * 100).toFixed(0)}%`),
+                    datasets: [{
+                        label: 'Anomalies Detected',
+                        data: anomalyData.outliers_detected,
+                        backgroundColor: 'rgba(255, 71, 87, 0.7)',
+                        borderColor: '#ff4757',
+                        borderWidth: 2
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        title: {
+                            display: true,
+                            text: 'Anomalies Detected by Contamination Rate'
+                        }
+                    },
+                    scales: {
+                        x: {
+                            title: {
+                                display: true,
+                                text: 'Contamination Rate'
+                            }
+                        },
+                        y: {
+                            title: {
+                                display: true,
+                                text: 'Number of Anomalies'
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        // Auto-refresh every 30 seconds
+        setInterval(loadMetrics, 30000);
+
+        // Initial load
+        loadMetrics();
+    </script>
+</body>
+</html>
