@@ -2,6 +2,8 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
+from fastapi.responses import HTMLResponse
+
 import pandas as pd
 import json
 
@@ -122,12 +124,22 @@ def clean_continent(row):
         return 'South America'
     elif 'Oceania' in country or 'Pacific' in country:
         return 'Oceania'
+    # Exclude aggregates and organizations
     elif country in ['World', 'OECD', 'Non-OECD', 'OPEC', 'Non-OPEC', 'G7', 'G20'] or 'income countries' in country:
-        return 'World'
+        return None
     else:
         return 'Other'
 
 df['continent'] = df.apply(clean_continent, axis=1)
+
+# Filter out rows that are not valid continents
+valid_continents = ['Africa', 'Asia', 'Europe', 'North America', 'South America', 'Oceania']
+df = df[df['continent'].isin(valid_continents)]
+
+
+@app.get("/")
+def read_root():
+    return {"message": "Hello, FastAPI!"}
 
 @app.get("/api/energy/trends")
 async def get_energy_trends():
@@ -153,3 +165,5 @@ async def get_top_countries():
         ['country', 'primary_energy_consumption', 'renewables_consumption']
     ].to_dict('records')
     return top_countries
+
+app.mount("/static", StaticFiles(directory="../frontend", html=True), name="static")

@@ -1,5 +1,7 @@
 # ml_service.py - ML-powered energy analysis service
 from fastapi import FastAPI, HTTPException
+from fastapi.staticfiles import StaticFiles
+
 from fastapi.middleware.cors import CORSMiddleware
 import pandas as pd
 import numpy as np
@@ -62,6 +64,13 @@ class EnergyMLAnalyzer:
         """Load and preprocess energy data"""
         self.df = pd.read_csv(file_path)
         self.df = self.df.fillna(0)
+
+        # Exclude aggregates and organizations
+        exclude_list = ['World', 'OECD', 'Non-OECD', 'OPEC', 'Non-OPEC', 'G7', 'G20']
+        self.df = self.df[
+            ~self.df['country'].isin(exclude_list) &
+            ~self.df['country'].str.contains('income countries', case=False, na=False)
+        ]
         
         # Feature engineering
         self.df['renewable_ratio'] = np.where(
@@ -737,3 +746,5 @@ if __name__ == "__main__":
     args = parser.parse_args()
     
     uvicorn.run(app, host="0.0.0.0", port=args.port)
+
+    app.mount("/static", StaticFiles(directory="../frontend", html=True), name="static")
